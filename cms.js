@@ -25,6 +25,7 @@
 
   function apply(c) {
     if (!c) return;
+    window.LWCMS.current=c;
     var sig = JSON.stringify(c); if (sig === applied) return; applied = sig;
 
     // testi e foto
@@ -134,6 +135,20 @@
 
     // contatti
     var k = c.contatti || {};
+    document.querySelectorAll('script[type="application/ld+json"]').forEach(node=>{
+      const data=JSON.parse(node.textContent);
+      if(data['@type']!=='LocalBusiness')return;
+      if(k.tel)data.telephone=k.tel;
+      if(k.email)data.email=k.email;
+      if(k.indirizzo&&k.indirizzo!=='Via Roma 7/D, 29027 Podenzano (PC)')data.address=k.indirizzo;
+      node.textContent=JSON.stringify(data);
+    });
+    if(k.indirizzo){
+      const map=document.getElementById('mapBox');
+      if(map)map.dataset.src='https://www.google.com/maps?q='+encodeURIComponent(k.indirizzo)+'&output=embed';
+      const legal=document.querySelector('.foot-legal span');
+      if(legal?.lastChild?.nodeType===3)legal.lastChild.textContent=legal.lastChild.textContent.replace(/Sede: .*/,'Sede: '+k.indirizzo);
+    }
     if (k.tel) document.querySelectorAll('a[href^="tel:"]').forEach(function (a) {
       a.href = 'tel:' + intl(k.tel); if (/\d{3}/.test(a.textContent)) setLastText(a, k.tel);
     });
@@ -178,8 +193,9 @@
     return m ? m[1] : null;
   }
 
+  window.LWCMS = { apply: apply };
   // 1) subito dalla copia locale, 2) poi la versione aggiornata dal server
-  try { var cached = sessionStorage.getItem(KEY); if (cached) apply(JSON.parse(cached)); } catch (e) {}
+  try { var cached = sessionStorage.getItem(KEY); if (cached && !document.body.hasAttribute("data-generic")) apply(JSON.parse(cached)); } catch (e) {}
   if (location.protocol.indexOf('http') === 0) {
     fetch(API, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
       if (!c) return;
@@ -187,5 +203,5 @@
       apply(c);
     }).catch(function () {});
   }
-  window.LWCMS = { apply: apply };
+
 })();

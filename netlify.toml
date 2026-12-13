@@ -1,5 +1,6 @@
 [build]
-  publish = "."
+  command = "node build.mjs"
+  publish = "dist"
 
 [functions]
   directory = "netlify/functions"
@@ -19,12 +20,12 @@
 [[headers]]
   for = "/*.css"
   [headers.values]
-    Cache-Control = "public, max-age=604800"
+    Cache-Control = "public, max-age=0, must-revalidate"
 
 [[headers]]
   for = "/*.js"
   [headers.values]
-    Cache-Control = "public, max-age=604800"
+    Cache-Control = "public, max-age=0, must-revalidate"
 
 [[headers]]
   for = "/admin.html"
@@ -35,9 +36,15 @@
 [[headers]]
   for = "/cms.js"
   [headers.values]
-    Cache-Control = "public, max-age=300"
+    Cache-Control = "public, max-age=0, must-revalidate"
 
 [[redirects]]
   from = "/admin"
   to = "/admin.html"
   status = 200
+
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
