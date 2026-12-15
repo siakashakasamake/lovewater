@@ -1,6 +1,6 @@
-/* Lovewater · applica al sito i contenuti salvati dal pannello di gestione */
+/* Love Water · applica al sito i contenuti salvati dal pannello di gestione */
 (function () {
-  var KEY = 'lw-cms', API = '/api/content';
+  var KEY = 'lw-cms-v2', API = '/api/content';
   var applied = '', ORIG = new WeakMap();
 
   function digits(s) { return String(s || '').replace(/[^\d+]/g, ''); }
@@ -53,7 +53,7 @@
 
     // prodotti
     var P = c.products || {}, items = P.items || {}, extra = P.extra || [];
-    var here = (location.pathname.split('/').pop() || 'index.html');
+    var here = location.pathname.replace(/\/$/,'').split('/').pop().replace(/\.html$/,'');
     Object.keys(items).forEach(function (id) {
       var it = items[id];
       prodLinks(id).forEach(function (a) {
@@ -62,7 +62,7 @@
         if (it.img) setImg(a.querySelector('img'), it.img);
         var box = a.closest('li') || a; box.style.display = it.hidden ? 'none' : '';
       });
-      if (here === 'prodotti-' + id + '.html') {
+      if (here === 'prodotti-' + id) {
         if (it.hidden) { location.replace('prodotti.html'); return; }
         if (it.img) setImg(document.querySelector('header.ph img.ph-bg'), it.img);
       }
@@ -80,7 +80,11 @@
           a.setAttribute('href', 'prodotto.html?id=' + p.id); a.setAttribute('data-new', '1');
           a.removeAttribute('data-img'); prodName(a, p.name || 'Nuovo prodotto');
           var sm = a.querySelector('small'); if (sm) sm.textContent = p.card || '';
-          if (p.img) setImg(a.querySelector('img'), p.img);
+          const thumb=a.querySelector('img');
+          if(thumb){setImg(thumb,p.img||'img/og.jpg');thumb.alt=p.name||''}
+          a.querySelectorAll('[data-k],[data-ki]').forEach(node=>{
+            node.removeAttribute('data-k');node.removeAttribute('data-ki');
+          });
           a.style.display = p.hidden ? 'none' : '';
           box.appendChild(a);
         });
@@ -105,16 +109,29 @@
       var map = { name: p.name, title: p.title || p.name, intro: p.intro || p.card, s0e: p.s0e, s0t: p.s0t, s0p: p.s0p, s1e: p.s1e, s1t: p.s1t, s1p: p.s1p, ctaTitle: p.ctaTitle };
       document.querySelectorAll('[data-p]').forEach(function (el) {
         var k = el.getAttribute('data-p');
-        if (k === 'img') { if (p.img) setImg(el, p.img); return; }
+        if (k === 'img') { el.alt=p.name||''; if (p.img) setImg(el, p.img); return; }
         if (k === 'cta') { el.setAttribute('href', 'contatti.html?tema=' + encodeURIComponent(p.name || '')); if (el.closest('.ph, .cta')) setLastText(el, 'Richiedi informazioni '); return; }
         if (map[k] != null && map[k] !== '') el.textContent = map[k];
-        else if (/^s\d/.test(k)) el.style.display = 'none';
+        else if (k!=='ctaTitle') el.hidden=true;
       });
-      document.title = (p.name || 'Prodotto') + ' — We Love Water';
+      const details=document.getElementById('productDetails');
+      const blocks=[...details.querySelector('.duo').children];
+      blocks.forEach(block=>block.hidden=!block.textContent.trim());
+      details.hidden=blocks.every(block=>block.hidden);
+      document.title = (p.name || 'Prodotto') + ' — Love Water';
     }
 
     // FAQ
-    if (c.faq && c.faq.length) {
+    if (Array.isArray(c.faq)) {
+      const area=document.querySelector('.faq-page');
+      if(area)area.closest('section').hidden=!c.faq.length;
+      document.querySelectorAll('.faq-sec').forEach(section=>section.hidden=!c.faq.some(f=>f.home!==false));
+      document.querySelectorAll('script[type="application/ld+json"]').forEach(node=>{
+        if(JSON.parse(node.textContent)['@type']!=='FAQPage')return;
+        if(!c.faq.length){node.remove();return}
+        node.textContent=JSON.stringify({'@context':'https://schema.org','@type':'FAQPage',
+          mainEntity:c.faq.map(f=>({'@type':'Question',name:f.q,acceptedAnswer:{'@type':'Answer',text:f.a}}))});
+      });
       var mk = function (f) {
         var d = document.createElement('details');
         d.innerHTML = '<summary></summary><p></p>';
@@ -194,14 +211,20 @@
   }
 
   window.LWCMS = { apply: apply };
-  // 1) subito dalla copia locale, 2) poi la versione aggiornata dal server
-  try { var cached = sessionStorage.getItem(KEY); if (cached && !document.body.hasAttribute("data-generic")) apply(JSON.parse(cached)); } catch (e) {}
-  if (location.protocol.indexOf('http') === 0) {
-    fetch(API, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
-      if (!c) return;
-      try { sessionStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {}
-      apply(c);
-    }).catch(function () {});
+  // Un solo stato per pagina. La copia locale è usata solo in assenza di rete.
+  async function loadContent(){
+    let content;
+    try {
+      const response=await fetch(API,{cache:'no-store'});
+      if(!response.ok)throw Error('Contenuti non disponibili');
+      content=await response.json();
+      try{sessionStorage.setItem(KEY,JSON.stringify(content))}catch{}
+    } catch {
+      try{content=JSON.parse(sessionStorage.getItem(KEY))}catch{}
+    }
+    if(content)apply(content);
+    else if(document.body.hasAttribute('data-generic'))document.querySelector('h1').textContent='Scheda temporaneamente non disponibile';
+    document.dispatchEvent(new Event('catalogready'));
   }
-
+  if(location.protocol.startsWith('http'))loadContent();
 })();

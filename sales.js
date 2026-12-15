@@ -23,7 +23,7 @@ window.showSales = async function(root,api,esc,month,demo,products) {
       try{
         const file=await api(url+'&format=xlsx',{binary:true});
         const a=document.createElement('a');a.href=URL.createObjectURL(file);
-        a.download='Lovewater-'+month+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+        a.download='Love_Water-'+month+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
       }catch{alert('Esportazione non riuscita. Riprova.')}
       finally{excel.disabled=false}
     };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Pannello di gestione — Lovewater</title>
+<title>Pannello di gestione — Love Water</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
 <style>
@@ -133,7 +133,7 @@ select.big{font-size:15px;max-width:440px}
 
 <section id="login">
   <form class="box" id="loginForm" autocomplete="on">
-    <img class="logo" src="logo.svg" alt="We Love Water">
+    <img class="logo" src="logo.svg" alt="Love Water">
     <p>Pannello di gestione del sito</p>
     <div class="fld" style="text-align:left"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
     <button class="btn" type="submit">Entra</button>
@@ -143,7 +143,7 @@ select.big{font-size:15px;max-width:440px}
 
 <div id="app" class="hide">
   <aside>
-    <img class="logo" src="logo.svg" alt="We Love Water">
+    <img class="logo" src="logo.svg" alt="Love Water">
     <nav id="menu"></nav>
     <div class="bottom"><nav><button id="logout" type="button">Esci</button></nav></div>
   </aside>
@@ -231,7 +231,7 @@ $('#save').addEventListener('click',function(){
   var pl=D.pages.filter(function(p){return p.slug===page})[0];
   var label=(LAB[view]||'Modifica')+((view==='testi'||view==='foto')&&pl?' · '+pl.label:'');
   var btn=$('#save');btn.disabled=true;btn.textContent='Salvataggio…';
-  var snapshot=clone(C);var done=function(r){if(!DEMO){if(!r?.ok||!r.updated)throw Error('Conferma mancante');snapshot.updated=C.updated=r.updated}SAVED=JSON.stringify(snapshot);markDirty();try{if(!DEMO)sessionStorage.setItem('lw-cms',SAVED)}catch(e){};toast(DEMO?'Simulazione locale, nessuna pubblicazione':r.history===false?'Pubblicato, storico non aggiornato':'✓ Modifiche salvate e pubblicate')};
+  var snapshot=clone(C);var done=function(r){if(!DEMO){if(!r?.ok||!r.updated)throw Error('Conferma mancante');snapshot.updated=C.updated=r.updated}SAVED=JSON.stringify(snapshot);markDirty();try{if(!DEMO)sessionStorage.setItem('lw-cms-v2',SAVED)}catch(e){};toast(DEMO?'Simulazione locale, nessuna pubblicazione':r.history===false?'Pubblicato, storico non aggiornato':'✓ Modifiche salvate e pubblicate')};
   var p=DEMO?new Promise(function(r){setTimeout(function(){demoHist.unshift({id:String(Date.now()),ts:new Date().toISOString(),label:label,snap:snapshot});r()},400)})
     :api('/api/content',{method:'POST',body:JSON.stringify({content:snapshot,label:label})});
   p.then(done).catch(function(e){toast(e.status===401?'Sessione scaduta: esci e rientra':'Salvataggio non riuscito: '+e.message,false)})
@@ -259,7 +259,7 @@ function fmt(ts){try{return new Date(ts).toLocaleString('it-IT',{day:'2-digit',m
 function vHome(){
   var nprod=C.products.order.length;
   $('#view').innerHTML='<p class="muted" style="margin:-10px 0 18px">'+hello()+' Andrew, da qui puoi aggiornare il sito in autonomia.</p>'+
-   '<div class="grid3"><div class="card stat"><b>7</b><span>aree gestibili</span></div><div class="card stat"><b>'+nprod+'</b><span>schede prodotto</span></div><div class="card stat"><b>'+(C.updated?fmt(C.updated).split(',')[0]:'—')+'</b><span>ultima modifica</span></div></div>'+
+   '<div class="grid3"><div class="card stat"><b>8</b><span>aree gestibili</span></div><div class="card stat"><b>'+nprod+'</b><span>schede prodotto</span></div><div class="card stat"><b>'+(C.updated?fmt(C.updated).split(',')[0]:'—')+'</b><span>ultima modifica</span></div></div>'+
    '<h2 class="sub">Versioni salvate</h2><div class="card" id="hist"><div class="muted">Caricamento…</div></div>'+
    '<p class="hint">Ogni salvataggio crea una versione. Se qualcosa non ti convince, premi <b>Ripristina</b> e il sito torna com’era.</p>';
   var p=DEMO?Promise.resolve(demoHist):api('/api/history');
@@ -270,7 +270,7 @@ function vHome(){
       var id=b.dataset.r;ask('Ripristinare questa versione? Il sito tornerà com’era in quel momento.','Ripristina').then(function(ok){if(!ok)return;
       var q=DEMO?Promise.resolve({content:clone(demoHist.filter(function(v){return v.id===id})[0].snap)}).then(function(r){demoHist.unshift({id:String(Date.now()),ts:new Date().toISOString(),label:'Ripristino di una versione precedente',snap:clone(r.content)});return r})
         :api('/api/history',{method:'POST',body:JSON.stringify({id:id,updated:C.updated})});
-      q.then(function(r){C=norm(r.content);SAVED=JSON.stringify(C);try{if(!DEMO)sessionStorage.setItem('lw-cms',SAVED)}catch(e){};toast(DEMO?'Ripristino simulato':r.history===false?'Ripristinato, storico non aggiornato':'✓ Versione ripristinata');render()}).catch(function(e){toast('Ripristino non riuscito: '+e.message,false)});});
+      q.then(function(r){C=norm(r.content);SAVED=JSON.stringify(C);try{if(!DEMO)sessionStorage.setItem('lw-cms-v2',SAVED)}catch(e){};toast(DEMO?'Ripristino simulato':r.history===false?'Ripristinato, storico non aggiornato':'✓ Versione ripristinata');render()}).catch(function(e){toast('Ripristino non riuscito: '+e.message,false)});});
     }});
   }).catch(function(e){$('#hist').innerHTML='<div class="muted">Versioni non disponibili ('+esc(e.message)+')</div>'});
 }

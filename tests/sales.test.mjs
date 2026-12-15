@@ -7,7 +7,7 @@ import {BlobsServer} from '@netlify/blobs/server';
 import {setEnvironmentContext} from '@netlify/blobs';
 import ExcelJS from 'exceljs';
 import {record,submission,leads,summarize,day,shift} from '../netlify/lib/sales.mjs';
-import {store,publish} from '../netlify/lib/cms.mjs';
+import {store,publish,normalizeBrand} from '../netlify/lib/cms.mjs';
 import dashboard from '../netlify/functions/sales.mjs';
 import monthly from '../netlify/functions/monthly.mjs';
 import hook from '../netlify/functions/submission-created.mjs';
@@ -44,14 +44,28 @@ test('Conteggi, contatti, report, Excel e conflitti di versione',async t=>{
   const saved=await (await dashboard(new Request(url,{headers}))).json();
   assert.ok(saved.report.generated);
   assert.ok(!JSON.stringify(saved.report).includes('Prova'));
+  await submission(s,{...payload,id:'late',created_at:new Date(+date-60000)});
+  const refreshed=await (await dashboard(new Request(url,{headers}))).json();
+  assert.equal(refreshed.report.preventivo,2);
+  assert.equal(refreshed.contacts.length,3);
+  assert.equal(refreshed.report.visitors,1);
   const file=await dashboard(new Request(url+'&format=xlsx',{headers}));
   const book=new ExcelJS.Workbook();
   await book.xlsx.load(await file.arrayBuffer());
   assert.equal(book.worksheets.length,5);
+  assert.equal(book.worksheets[0].getCell('B3').value,2);
+  assert.equal(book.worksheets[4].rowCount,4);
   assert.equal(book.worksheets[4].getCell('D2').value,'=Prova');
   assert.equal(book.worksheets[4].getCell('C2').value,'Concluso');
   const first=await (await publish(s,{texts:{}},null,'Prima')).json();
   assert.ok(first.ok&&first.history);
   assert.equal((await publish(s,{},null,'Scaduta')).status,409);
   assert.equal((await publish(s,{texts:{}},first.updated,'Nuova')).status,200);
+});
+
+test('Nome del marchio nei contenuti precedenti',()=>{
+  const text=['We','Love','Water'].join(' ');
+  const email='direzione@welovewater.it';
+  assert.deepEqual(normalizeBrand({texts:{a:text},faq:[{a:text}],email}),
+    {texts:{a:'Love Water'},faq:[{a:'Love Water'}],email});
 });

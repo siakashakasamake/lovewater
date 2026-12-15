@@ -1,5 +1,5 @@
 import { store,authed,deny,json } from '../lib/cms.mjs';
-import { states,read,validMonth,change,leads,summarize,day } from '../lib/sales.mjs';
+import { states,forms,read,validMonth,change,leads,summarize,day } from '../lib/sales.mjs';
 
 export default async req=>{
   if(!authed(req))return deny();
@@ -15,11 +15,19 @@ export default async req=>{
   const contacts=await leads(s,month);
   const saved=await read(s,'reports-'+month);
   const report=saved||await summarize(s,month,contacts);
+  // Le richieste verificate in ritardo devono comparire anche nei totali.
+  // Dopo la scadenza dei dettagli conserva i conteggi aggregati.
+  if(saved){
+    for(const type of forms){
+      const count=contacts.filter(lead=>lead.type===type).length;
+      report[type]=Math.max(report[type]||0,count);
+    }
+  }
   if(url.searchParams.get('format')==='xlsx'){
     const {workbook}=await import('../lib/export.mjs');
     return new Response(await workbook(report,contacts),{headers:{
       'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition':'attachment; filename="Lovewater-'+month+'.xlsx"',
+      'Content-Disposition':'attachment; filename="Love_Water-'+month+'.xlsx"',
       'Cache-Control':'private, no-store'
     }});
   }

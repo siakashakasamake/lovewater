@@ -1,10 +1,10 @@
-import { store, authed, json, deny, publish } from '../lib/cms.mjs';
+import { store, authed, json, deny, publish, normalizeBrand } from '../lib/cms.mjs';
 // GET: contenuti pubblici del sito · POST: salvataggio dal pannello
 export default async (req) => {
   const s = store();
   if (req.method === 'GET') {
     const c = (await s.get('content', { type: 'json' })) || {};
-    return json(c, 200, { 'cache-control': 'public, max-age=0, must-revalidate' });
+    return json(normalizeBrand(c), 200, { 'cache-control': 'public, max-age=0, must-revalidate' });
   }
   if (req.method !== 'POST') return json({ error: 'Metodo non consentito' }, 405);
   if (!authed(req)) return deny();

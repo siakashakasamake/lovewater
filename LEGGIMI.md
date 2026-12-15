@@ -1,4 +1,4 @@
-# We Love Water
+# Love Water
 
 ## Pubblicazione su Netlify
 
