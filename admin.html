@@ -262,8 +262,10 @@ function vHome(){
    '<div class="grid3"><div class="card stat"><b>8</b><span>aree gestibili</span></div><div class="card stat"><b>'+nprod+'</b><span>schede prodotto</span></div><div class="card stat"><b>'+(C.updated?fmt(C.updated).split(',')[0]:'—')+'</b><span>ultima modifica</span></div></div>'+
    '<h2 class="sub">Versioni salvate</h2><div class="card" id="hist"><div class="muted">Caricamento…</div></div>'+
    '<p class="hint">Ogni salvataggio crea una versione. Se qualcosa non ti convince, premi <b>Ripristina</b> e il sito torna com’era.</p>';
+  var hist=$('#hist');
   var p=DEMO?Promise.resolve(demoHist):api('/api/history');
   p.then(function(list){
+    if(!hist.isConnected)return;
     if(!list.length){$('#hist').innerHTML='<div class="muted">Nessuna modifica salvata finora: il sito mostra i contenuti originali.</div>';return}
     $('#hist').innerHTML=list.map(function(v,i){return '<div class="row"><div class="grow"><b>'+esc(v.label)+'</b><div class="muted">'+fmt(v.ts)+'</div></div>'+(i===0?'<span class="tag">attuale</span>':'<button class="btn gh sm" data-r="'+esc(v.id)+'">Ripristina</button>')+'</div>'}).join('');
     $$('[data-r]').forEach(function(b){b.onclick=function(){
@@ -272,7 +274,7 @@ function vHome(){
         :api('/api/history',{method:'POST',body:JSON.stringify({id:id,updated:C.updated})});
       q.then(function(r){C=norm(r.content);SAVED=JSON.stringify(C);try{if(!DEMO)sessionStorage.setItem('lw-cms-v2',SAVED)}catch(e){};toast(DEMO?'Ripristino simulato':r.history===false?'Ripristinato, storico non aggiornato':'✓ Versione ripristinata');render()}).catch(function(e){toast('Ripristino non riuscito: '+e.message,false)});});
     }});
-  }).catch(function(e){$('#hist').innerHTML='<div class="muted">Versioni non disponibili ('+esc(e.message)+')</div>'});
+  }).catch(function(e){if(hist.isConnected)hist.innerHTML='<div class="muted">Versioni non disponibili ('+esc(e.message)+')</div>'});
 }
 
 /* ---------- testi ---------- */

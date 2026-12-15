@@ -9,8 +9,14 @@ export const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra } });
 export const deny = () => json({ error: 'Password non valida' }, 401);
 const MAX_VERSIONS = 40;
-export async function saveVersion(s, content, label) {
+export async function saveVersion(s, content, label, previous) {
   const index = (await s.get('hist/index', { type: 'json' })) || [];
+  if (!index.length) {
+    const initial = 'initial-' + crypto.randomUUID();
+    await s.setJSON('hist/' + initial, previous || {});
+    index.push({ id: initial, ts: previous?.updated || new Date().toISOString(),
+      label: previous ? 'Prima della modifica' : 'Contenuti originali' });
+  }
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   await s.setJSON('hist/' + id, content || {});
   index.unshift({ id, ts: new Date().toISOString(), label: String(label || 'Modifica').slice(0, 80) });
@@ -28,7 +34,7 @@ export async function publish(s,next,expected,label) {
   const result=await s.setJSON('content',next,prior?{onlyIfMatch:prior.etag}:{onlyIfNew:true});
   if(!result.modified)return conflict();
   let history=true;
-  try {await saveVersion(s,next,label)}catch{history=false}
+  try {await saveVersion(s,next,label,prior?.data)}catch{history=false}
   return json({ok:true,updated:next.updated,content:next,history});
 }
 
