@@ -1,0 +1,18 @@
+.sales .sTools,.sLead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.sales input,.sales select{color-scheme:dark;background:#082c50;border:1px solid #ffffff40;border-radius:12px;padding:9px 12px;width:auto;max-width:100%}
+.sales .sTiles,.sales .sPair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.sales .sPair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sales .card{min-width:0;margin:0;padding:18px;overflow-wrap:anywhere}
+.sales .stat b{display:block;color:#81dfff;font-size:30px}
+.sChart{display:flex;align-items:flex-end;gap:5px;margin:22px 0 12px;overflow:auto}
+.sChart div{flex:1;min-width:25px;text-align:center;font-size:11px;color:#b1d5ef}
+.sChart i,.sRank i{display:block;background:linear-gradient(#70edee,#2085ff);border-radius:5px;margin:6px auto}
+.sChart b{color:white}
+.sRank{margin-top:16px;display:grid;grid-template-columns:1fr auto;gap:6px}
+.sRank i{grid-column:1/-1;height:5px;margin:0}
+.sales .sLead{margin:8px 0;justify-content:space-between}
+.sLead details{flex:1;min-width:180px}.sLead summary{cursor:pointer}.sLead small{color:#afd3ee}
+.sLead p{white-space:pre-line;margin-top:8px}.sLead p b{color:#81dfff;text-transform:capitalize}
+@media(max-width:950px){.sales .sTiles{grid-template-columns:repeat(2,minmax(0,1fr))}.sales .sPair{grid-template-columns:1fr}.sales .card{padding:13px}}
+main{min-width:0}.sales{min-width:0}
+html{background:#031a38}.sChart div{max-width:48px}

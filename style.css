@@ -1,4 +1,4 @@
-/* We Love Water — impaginazione fotografica: foto a tutto schermo, sezioni alternate foto/testo, accento blu del marchio */
+/* Love Water — impaginazione fotografica: foto a tutto schermo, sezioni alternate foto/testo, accento blu del marchio */
 :root{
   --ink:#06123a;          /* blu notte, derivato dal blu profondo del logo */
   --ink-2:#0b1d57;
@@ -834,7 +834,7 @@ html.no-intro .intro{display:none}
   .hero-chips{padding-top:26px}
 }
 @media (max-width:760px){.hero-chips{margin-inline:0!important;width:100%}}
-/* intro: la scritta We Love Water compare davvero (prima restava invisibile) */
+/* intro: la scritta Love Water compare davvero (prima restava invisibile) */
 @keyframes introWord{from{opacity:0;transform:translateY(14px);letter-spacing:.5em}to{opacity:1;transform:none;letter-spacing:.06em}}
 .intro-in{gap:22px}
 .intro-drop{width:86px}
@@ -996,7 +996,7 @@ html.no-intro .intro{display:none}
 .intro-in{transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .6s ease,filter .6s ease}
 .intro.done .intro-in{transform:scale(1.18);opacity:0;filter:blur(8px);animation:none}
 
-/* ===== modelli reali (schede Lovewater 2026) ===== */
+/* ===== modelli reali (schede Love Water 2026) ===== */
 .mdl-sec .sec-head p{max-width:640px}
 .mdls{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;margin-top:8px}
 .mdls.one{grid-template-columns:minmax(0,1000px)}
@@ -1038,3 +1038,18 @@ html.no-intro .intro{display:none}
 .campi li{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--glass,rgba(120,180,255,.08));border:1px solid var(--glass-b,rgba(160,210,255,.2));color:#e6f2ff;font-size:15px;line-height:1.35}
 .campi li .ico{flex:none;width:18px;height:18px;color:var(--aqua,#3fc1ff)}
 @media (max-width:760px){.campi{grid-template-columns:1fr 1fr}.campi li{font-size:13.5px;padding:10px}}
+#lwPrefs{position:fixed;z-index:100000;left:16px;bottom:16px;max-width:min(440px,calc(100vw - 32px));max-height:85dvh;overflow:auto;background:#061b3a;color:white;border:1px solid #ffffff40;box-shadow:0 12px 50px #00102c55;border-radius:20px;padding:20px;font:15px/1.5 'DM Sans',sans-serif}
+#lwPrefs[hidden]{display:none}
+#lwPrefs p{color:#e2f1ff;margin:8px 0 16px}
+#lwPrefs a{color:#88ddff;text-decoration:underline}
+#lwPrefs button{color:white;background:#0756ac;border:1px solid #75caff;border-radius:24px;padding:11px 20px;font-weight:bold;cursor:pointer;margin-right:8px}
+#lwPrefs button:focus-visible{outline:3px solid white}
+
+#productDetails[hidden],.faq-sec[hidden]{display:none}
+#productDetails .duo:has(> div[hidden]){grid-template-columns:1fr}
+.form input[type=file]{min-width:0;max-width:100%}
+@media(max-width:440px){
+  .mbar{grid-template-columns:minmax(0,.84fr) minmax(0,1.08fr) minmax(0,1.14fr);gap:2px}
+  .mbar a{min-width:0;padding:0;gap:4px;font-size:clamp(11px,3.4vw,14px)}
+  .mbar .ico{width:16px;height:16px}
+}

@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {BlobsServer} from '@netlify/blobs/server';
+import {setEnvironmentContext} from '@netlify/blobs';
+import login from '../netlify/functions/login.mjs';
+import history from '../netlify/functions/history.mjs';
+import content from '../netlify/functions/content.mjs';
+import upload from '../netlify/functions/upload.mjs';
+import img from '../netlify/functions/img.mjs';
+import track from '../netlify/functions/track.mjs';
+
+test('Pannello e API su archivio temporaneo',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'lw-cms-'));
+  const server=new BlobsServer({directory,token:'test'});
+  const {port}=await server.start();
+  t.after(async()=>{await server.stop();await rm(directory,{recursive:true})});
+  const apiURL='http://localhost:'+port;
+  setEnvironmentContext({siteID:'test',edgeURL:apiURL,uncachedEdgeURL:apiURL,apiURL,token:'test'});
+  process.env.ADMIN_PASSWORD=crypto.randomUUID();
+  const origin='https://example.test';
+  const call=(fn,body,auth=true)=>fn(new Request(origin,{method:body===undefined?'GET':'POST',
+    headers:{origin,'content-type':'application/json',...(auth?{'x-admin-key':process.env.ADMIN_PASSWORD}:{})},body:JSON.stringify(body)}));
+  for(const fn of [login,content,history,upload])assert.equal((await call(fn,{},false)).status,401);
+  assert.equal((await call(login,{})).status,200);
+  assert.equal((await call(content,{content:[]})).status,400);
+  const first=await (await call(content,{content:{texts:{home:'Prima'}}})).json();
+  assert.ok(first.ok&&first.history);
+  const revisions=await (await call(history)).json();
+  assert.equal(revisions.length,2);
+  assert.equal((await call(history,{id:revisions[1].id})).status,409);
+  const restored=await (await call(history,{id:revisions[1].id,updated:first.updated})).json();
+  assert.ok(restored.ok&&restored.history);
+  assert.equal((await (await call(content,undefined,false)).json()).texts,undefined);
+  assert.equal((await call(history,{id:'assente'})).status,404);
+  assert.equal((await call(upload,null)).status,400);
+  assert.equal((await call(upload,{type:'image/jpeg',data:'AA=='})).status,400);
+  const file=await readFile(new URL('../img/casa.webp',import.meta.url));
+  const result=await (await call(upload,{type:'image/webp',data:file.toString('base64')})).json();
+  assert.ok(result.ok);
+  const download=await img(new Request(origin+result.url));
+  assert.equal(download.headers.get('content-type'),'image/webp');
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()),file);
+  assert.equal((await call(track,{id:crypto.randomUUID(),kind:'visit'},false)).status,204);
+  assert.equal((await call(track,{},false)).status,400);
+});

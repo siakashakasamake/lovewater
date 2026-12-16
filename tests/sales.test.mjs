@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {BlobsServer} from '@netlify/blobs/server';
+import {setEnvironmentContext} from '@netlify/blobs';
+import ExcelJS from 'exceljs';
+import {record,submission,leads,summarize,day,shift} from '../netlify/lib/sales.mjs';
+import {store,publish,normalizeBrand} from '../netlify/lib/cms.mjs';
+import dashboard from '../netlify/functions/sales.mjs';
+import monthly from '../netlify/functions/monthly.mjs';
+import hook from '../netlify/functions/submission-created.mjs';
+
+test('Conteggi, contatti, report, Excel e conflitti di versione',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'lw-'));
+  const server=new BlobsServer({directory,token:'test'});
+  const {port}=await server.start();
+  t.after(async()=>{await server.stop();await rm(directory,{recursive:true})});
+  setEnvironmentContext({siteID:'test',edgeURL:'http://localhost:'+port,uncachedEdgeURL:'http://localhost:'+port,apiURL:'http://localhost:'+port,token:'test'});
+  process.env.ADMIN_PASSWORD='local-test';
+  const s=store(), month=shift(day().slice(0,7),-1);
+  assert.equal(day(new Date('2026-03-31T22:30:00Z')),'2026-04-01');
+  const id=crypto.randomUUID(),date=new Date(month+'-01T10:00:00Z');
+  for(const kind of ['visit','visit','phone','whatsapp','pdf','product','product'])
+    await record(s,{kind,id,item:'osmosi'},date);
+  await record(s,{kind:'visit',id},new Date(month+'-02T10:00:00Z'));
+  const payload={id:'a',form_name:'preventivo',created_at:date,data:{nome:'=Prova',telefono:'0123',allegati:'omesso'}};
+  await hook(new Request('https://example.test',{method:'POST',body:JSON.stringify({payload})}));
+  assert.equal(await submission(s,payload),false);
+  await submission(s,{...payload,id:'b',form_name:'assistenza'});
+  const contacts=await leads(s,month);
+  assert.equal(contacts.length,2);
+  assert.equal(contacts[0].fields.allegati,undefined);
+  const r=await summarize(s,month,contacts);
+  assert.deepEqual([r.visitors,r.daily[0].count,r.daily[1].count,r.phone,r.whatsapp,r.product.osmosi,r.pdf.osmosi,r.preventivo,r.assistenza],[1,1,1,1,1,2,1,1,1]);
+  const url='https://example.test/api/sales?month='+month;
+  const headers={'x-admin-key':'local-test'};
+  assert.equal((await dashboard(new Request(url))).status,401);
+  const update=()=>dashboard(new Request(url,{method:'PATCH',headers,body:JSON.stringify({id:contacts[0].id,status:'Concluso',previous:'Nuovo'})}));
+  assert.equal((await update()).status,200);
+  assert.equal((await update()).status,409);
+  await monthly();
+  const saved=await (await dashboard(new Request(url,{headers}))).json();
+  assert.ok(saved.report.generated);
+  assert.ok(!JSON.stringify(saved.report).includes('Prova'));
+  await submission(s,{...payload,id:'late',created_at:new Date(+date-60000)});
+  const refreshed=await (await dashboard(new Request(url,{headers}))).json();
+  assert.equal(refreshed.report.preventivo,2);
+  assert.equal(refreshed.contacts.length,3);
+  assert.equal(refreshed.report.visitors,1);
+  const file=await dashboard(new Request(url+'&format=xlsx',{headers}));
+  const book=new ExcelJS.Workbook();
+  await book.xlsx.load(await file.arrayBuffer());
+  assert.equal(book.worksheets.length,5);
+  assert.equal(book.worksheets[0].getCell('B3').value,2);
+  assert.equal(book.worksheets[4].rowCount,4);
+  assert.equal(book.worksheets[4].getCell('D2').value,'=Prova');
+  assert.equal(book.worksheets[4].getCell('C2').value,'Concluso');
+  const first=await (await publish(s,{texts:{}},null,'Prima')).json();
+  assert.ok(first.ok&&first.history);
+  assert.equal((await publish(s,{},null,'Scaduta')).status,409);
+  assert.equal((await publish(s,{texts:{}},first.updated,'Nuova')).status,200);
+});
+
+test('Nome del marchio nei contenuti precedenti',()=>{
+  const text=['We','Love','Water'].join(' ');
+  const email='direzione@welovewater.it';
+  assert.deepEqual(normalizeBrand({texts:{a:text},faq:[{a:text}],email}),
+    {texts:{a:'Love Water'},faq:[{a:'Love Water'}],email});
+});

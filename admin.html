@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Pannello di gestione — Lovewater</title>
+<title>Pannello di gestione — Love Water</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
 <style>
@@ -126,12 +126,14 @@ select.big{font-size:15px;max-width:440px}
   .thumb{width:40px;height:40px}
 }
 </style>
+<link rel="stylesheet" href="sales.css">
+<script src="sales.js"></script>
 </head>
 <body>
 
 <section id="login">
   <form class="box" id="loginForm" autocomplete="on">
-    <img class="logo" src="logo.svg" alt="We Love Water">
+    <img class="logo" src="logo.svg" alt="Love Water">
     <p>Pannello di gestione del sito</p>
     <div class="fld" style="text-align:left"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
     <button class="btn" type="submit">Entra</button>
@@ -141,7 +143,7 @@ select.big{font-size:15px;max-width:440px}
 
 <div id="app" class="hide">
   <aside>
-    <img class="logo" src="logo.svg" alt="We Love Water">
+    <img class="logo" src="logo.svg" alt="Love Water">
     <nav id="menu"></nav>
     <div class="bottom"><nav><button id="logout" type="button">Esci</button></nav></div>
   </aside>
@@ -163,8 +165,8 @@ select.big{font-size:15px;max-width:440px}
 <script>
 (function(){
 'use strict';
-var MENU=[['home','Panoramica'],['testi','Testi'],['foto','Foto'],['prodotti','Prodotti'],['faq','FAQ'],['contatti','Contatti e orari'],['social','Social']];
-var KEY='lw-admin', DEMO=false, D=null, C=null, SAVED='', view='home', page=null, selProd=null, openFaq=-1, demoHist=[];
+var MENU=[['sales','Dashboard'],['home','Panoramica'],['testi','Testi'],['foto','Foto'],['prodotti','Prodotti'],['faq','FAQ'],['contatti','Contatti e orari'],['social','Social']];
+var KEY='lw-admin', DEMO=false, D=null, C=null, SAVED='', view='sales', page=null, selProd=null, openFaq=-1, demoHist=[];
 var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function clone(o){return JSON.parse(JSON.stringify(o))}
@@ -185,7 +187,7 @@ function toast(msg,ok){var t=$('#toast');t.textContent=msg;t.className='show '+(
 function key(){try{return sessionStorage.getItem(KEY)||''}catch(e){return ''}}
 function api(path,opt){
   opt=opt||{};opt.headers=Object.assign({'content-type':'application/json','x-admin-key':key()},opt.headers||{});
-  return fetch(path,opt).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error(j.error||('Errore '+r.status));e.status=r.status;throw e}return j})});
+  var binary=opt.binary;delete opt.binary;return fetch(path,opt).then(function(r){if(binary&&r.ok&&r.headers.get('content-type')?.includes('spreadsheetml'))return r.blob();return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||('Errore '+r.status));e.status=r.status;throw e}return j})});
 }
 
 /* ---------- accesso ---------- */
@@ -193,7 +195,7 @@ $('#loginForm').addEventListener('submit',function(e){
   e.preventDefault();var pw=$('#pw').value;$('#loginErr').textContent='';
   if(DEMO){start();return}
   fetch('/api/login',{method:'POST',headers:{'x-admin-key':pw}}).then(function(r){
-    if(r.ok){try{sessionStorage.setItem(KEY,pw)}catch(e){};start()}
+    if(r.ok && r.headers.get('content-type')?.includes('application/json')){try{sessionStorage.setItem(KEY,pw)}catch(e){};start()}
     else if(r.status===401){$('#loginErr').textContent='Password non corretta. Controlla maiuscole e spazi.'}
     else{throw new Error()}
   }).catch(function(){$('#loginErr').textContent='Pannello non raggiungibile. Controlla la connessione e riprova.'});
@@ -205,11 +207,11 @@ $('#logout').addEventListener('click',function(){
 var DIRTY_OK=false;window.addEventListener('beforeunload',function(e){if(dirty()&&!DIRTY_OK){e.preventDefault();e.returnValue=''}});
 
 function start(){
-  $('#login').classList.add('hide');$('#app').classList.remove('hide');
+  $('#pw').value='';$('#login').classList.add('hide');$('#app').classList.remove('hide');
   if(DEMO)$('#demoBar').classList.remove('hide');
   Promise.all([fetch('cms/defaults.json').then(function(r){return r.json()}),
-    DEMO?Promise.resolve({}):fetch('/api/content',{cache:'no-store'}).then(function(r){return r.ok?r.json():{}})])
-  .then(function(a){D=a[0];C=norm(a[1]||{});SAVED=JSON.stringify(C);page=D.pages[0].slug;render()})
+    DEMO?Promise.resolve({}):fetch('/api/content',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error();return r.json()})])
+  .then(function(a){if(!a[1]||typeof a[1]!=='object'||Array.isArray(a[1]))throw Error();D=a[0];C=norm(a[1]);SAVED=JSON.stringify(C);page=D.pages[0].slug;render()})
   .catch(function(){$('#view').innerHTML='<div class="card">Impossibile caricare i contenuti. Ricarica la pagina.</div>'});
 }
 function norm(c){
@@ -225,13 +227,13 @@ function markDirty(){$('#dirty').classList.toggle('hide',!dirty())}
 /* ---------- salvataggio ---------- */
 var LAB={testi:'Testi',foto:'Foto',prodotti:'Prodotti',faq:'FAQ',contatti:'Contatti e orari',social:'Social'};
 $('#save').addEventListener('click',function(){
-  if(!dirty()){toast('Nessuna modifica da salvare');return}
+  if(!C||!dirty()){toast('Nessuna modifica da salvare');return}
   var pl=D.pages.filter(function(p){return p.slug===page})[0];
   var label=(LAB[view]||'Modifica')+((view==='testi'||view==='foto')&&pl?' · '+pl.label:'');
   var btn=$('#save');btn.disabled=true;btn.textContent='Salvataggio…';
-  var done=function(){SAVED=JSON.stringify(C);markDirty();try{sessionStorage.setItem('lw-cms',JSON.stringify(C))}catch(e){};toast('✓ Modifiche salvate e pubblicate')};
-  var p=DEMO?new Promise(function(r){setTimeout(function(){demoHist.unshift({id:String(Date.now()),ts:new Date().toISOString(),label:label,snap:clone(C)});r()},400)})
-    :api('/api/content',{method:'POST',body:JSON.stringify({content:C,label:label})});
+  var snapshot=clone(C);var done=function(r){if(!DEMO){if(!r?.ok||!r.updated)throw Error('Conferma mancante');snapshot.updated=C.updated=r.updated}SAVED=JSON.stringify(snapshot);markDirty();try{if(!DEMO)sessionStorage.setItem('lw-cms-v2',SAVED)}catch(e){};toast(DEMO?'Simulazione locale, nessuna pubblicazione':r.history===false?'Pubblicato, storico non aggiornato':'✓ Modifiche salvate e pubblicate')};
+  var p=DEMO?new Promise(function(r){setTimeout(function(){demoHist.unshift({id:String(Date.now()),ts:new Date().toISOString(),label:label,snap:snapshot});r()},400)})
+    :api('/api/content',{method:'POST',body:JSON.stringify({content:snapshot,label:label})});
   p.then(done).catch(function(e){toast(e.status===401?'Sessione scaduta: esci e rientra':'Salvataggio non riuscito: '+e.message,false)})
    .then(function(){btn.disabled=false;btn.textContent='Salva'});
 });
@@ -241,8 +243,8 @@ function render(){
   $('#menu').innerHTML=MENU.map(function(m){return '<button type="button" data-v="'+m[0]+'" class="'+(m[0]===view?'on':'')+'">'+m[1]+'</button>'}).join('');
   $$('#menu button').forEach(function(b){b.onclick=function(){view=b.dataset.v;render();window.scrollTo(0,0)}});
   $('#title').textContent=MENU.filter(function(m){return m[0]===view})[0][1];
-  $('#save').classList.toggle('hide',view==='home');
-  ({home:vHome,testi:vTesti,foto:vFoto,prodotti:vProd,faq:vFaq,contatti:vCont,social:vSoc})[view]();
+  $('#save').classList.toggle('hide',view==='home'||view==='sales');
+  ({sales:function(){showSales($('#view'),api,esc,null,DEMO,prodList())},home:vHome,testi:vTesti,foto:vFoto,prodotti:vProd,faq:vFaq,contatti:vCont,social:vSoc})[view]();
   markDirty();
 }
 function pageSelect(){
@@ -257,20 +259,22 @@ function fmt(ts){try{return new Date(ts).toLocaleString('it-IT',{day:'2-digit',m
 function vHome(){
   var nprod=C.products.order.length;
   $('#view').innerHTML='<p class="muted" style="margin:-10px 0 18px">'+hello()+' Andrew, da qui puoi aggiornare il sito in autonomia.</p>'+
-   '<div class="grid3"><div class="card stat"><b>7</b><span>aree gestibili</span></div><div class="card stat"><b>'+nprod+'</b><span>schede prodotto</span></div><div class="card stat"><b>'+(C.updated?fmt(C.updated).split(',')[0]:'—')+'</b><span>ultima modifica</span></div></div>'+
+   '<div class="grid3"><div class="card stat"><b>8</b><span>aree gestibili</span></div><div class="card stat"><b>'+nprod+'</b><span>schede prodotto</span></div><div class="card stat"><b>'+(C.updated?fmt(C.updated).split(',')[0]:'—')+'</b><span>ultima modifica</span></div></div>'+
    '<h2 class="sub">Versioni salvate</h2><div class="card" id="hist"><div class="muted">Caricamento…</div></div>'+
    '<p class="hint">Ogni salvataggio crea una versione. Se qualcosa non ti convince, premi <b>Ripristina</b> e il sito torna com’era.</p>';
+  var hist=$('#hist');
   var p=DEMO?Promise.resolve(demoHist):api('/api/history');
   p.then(function(list){
+    if(!hist.isConnected)return;
     if(!list.length){$('#hist').innerHTML='<div class="muted">Nessuna modifica salvata finora: il sito mostra i contenuti originali.</div>';return}
     $('#hist').innerHTML=list.map(function(v,i){return '<div class="row"><div class="grow"><b>'+esc(v.label)+'</b><div class="muted">'+fmt(v.ts)+'</div></div>'+(i===0?'<span class="tag">attuale</span>':'<button class="btn gh sm" data-r="'+esc(v.id)+'">Ripristina</button>')+'</div>'}).join('');
     $$('[data-r]').forEach(function(b){b.onclick=function(){
       var id=b.dataset.r;ask('Ripristinare questa versione? Il sito tornerà com’era in quel momento.','Ripristina').then(function(ok){if(!ok)return;
       var q=DEMO?Promise.resolve({content:clone(demoHist.filter(function(v){return v.id===id})[0].snap)}).then(function(r){demoHist.unshift({id:String(Date.now()),ts:new Date().toISOString(),label:'Ripristino di una versione precedente',snap:clone(r.content)});return r})
-        :api('/api/history',{method:'POST',body:JSON.stringify({id:id})});
-      q.then(function(r){C=norm(r.content);SAVED=JSON.stringify(C);try{sessionStorage.setItem('lw-cms',SAVED)}catch(e){};toast('✓ Versione ripristinata');render()}).catch(function(e){toast('Ripristino non riuscito: '+e.message,false)});});
+        :api('/api/history',{method:'POST',body:JSON.stringify({id:id,updated:C.updated})});
+      q.then(function(r){C=norm(r.content);SAVED=JSON.stringify(C);try{if(!DEMO)sessionStorage.setItem('lw-cms-v2',SAVED)}catch(e){};toast(DEMO?'Ripristino simulato':r.history===false?'Ripristinato, storico non aggiornato':'✓ Versione ripristinata');render()}).catch(function(e){toast('Ripristino non riuscito: '+e.message,false)});});
     }});
-  }).catch(function(e){$('#hist').innerHTML='<div class="muted">Versioni non disponibili ('+esc(e.message)+')</div>'});
+  }).catch(function(e){if(hist.isConnected)hist.innerHTML='<div class="muted">Versioni non disponibili ('+esc(e.message)+')</div>'});
 }
 
 /* ---------- testi ---------- */
@@ -454,10 +458,10 @@ function vSoc(){
 
 /* ---------- avvio ---------- */
 var forceDemo=/[?&]demo\b/.test(location.search)||location.protocol==='file:';
-function useDemo(){DEMO=true;var v=$('.top a.btn');if(v)v.href='https://claude.ai/artifact/YSzsmqjphyrnfSTsAqi9q1';$('#loginErr').textContent='';$('#pw').required=false;$('#pw').placeholder='Demo: premi Entra';}
+function useDemo(){DEMO=true;$('#loginErr').textContent='';$('#pw').required=false;$('#pw').placeholder='Demo: premi Entra';}
 if(forceDemo)useDemo();
-else fetch('/api/login',{method:'POST'}).then(function(r){if(r.status!==401)useDemo()}).catch(useDemo);
-if(!DEMO&&key()){fetch('/api/login',{method:'POST',headers:{'x-admin-key':key()}}).then(function(r){if(r.ok)start()}).catch(function(){})}
+
+if(!DEMO&&key()){fetch('/api/login',{method:'POST',headers:{'x-admin-key':key()}}).then(function(r){if(r.ok&&r.headers.get('content-type')?.includes('application/json'))start()}).catch(function(){})}
 })();
 </script>
 </body>
